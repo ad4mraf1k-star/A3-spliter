@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A3 → A4 Splitter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Cairo:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --accent: #e8ff47;
+    --accent2: #ff6b35;
+    --text: #f0f0f0;
+    --muted: #555;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cairo', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, #e8ff4710 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, #ff6b3508 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    z-index: 0;
+  }
+
+  .content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 860px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .tag {
+    display: inline-block;
+    background: var(--accent);
+    color: #000;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 12px;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -1px;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .sub {
+    color: var(--muted);
+    font-size: 15px;
+    margin-top: 10px;
+  }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .drop-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .drop-zone:hover::before, .drop-zone.dragover::before {
+    opacity: 0.03;
+  }
+
+  .drop-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    display: block;
+    position: relative;
+    z-index: 1;
+  }
+
+  .drop-text {
+    font-size: 18px;
+    font-weight: 700;
+    position: relative;
+    z-index: 1;
+  }
+
+  .drop-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    position: relative;
+    z-index: 1;
+  }
+
+  input[type="file"] { display: none; }
+
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  .option-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .option-card:hover {
+    border-color: var(--accent);
+  }
+
+  .option-card.active {
+    border-color: var(--accent);
+    background: #e8ff4710;
+  }
+
+  .option-card.active::after {
+    content: '✓';
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 20px;
+    height: 20px;
+    background: var(--accent);
+    color: #000;
+    border-radius: 50%;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+  }
+
+  .option-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .option-title {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .option-desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .visual-split {
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+  }
+
+  .split-diagram {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+
+  .page-rect {
+    background: #222;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+
+  .page-a3 {
+    width: 120px;
+    height: 85px;
+  }
+
+  .page-a3.landscape {
+    width: 85px;
+    height: 120px;
+  }
+
+  .arrow {
+    color: var(--accent);
+    font-size: 20px;
+  }
+
+  .pages-result {
+    display: flex;
+    gap: 6px;
+  }
+
+  .page-a4 {
+    width: 60px;
+    height: 85px;
+    background: #1a1a1a;
+    border: 1px solid var(--accent);
+  }
+
+  .page-a4.landscape {
+    width: 85px;
+    height: 60px;
+  }
+
+  .diagram-label {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 18px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Cairo', sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    margin-top: 24px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .btn-primary:hover {
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(232, 255, 71, 0.3);
+  }
+
+  .btn-primary:disabled {
+    background: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .preview-section {
+    margin-top: 32px;
+    display: none;
+  }
+
+  .preview-section.visible {
+    display: block;
+  }
+
+  .section-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .source-preview {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .source-preview img {
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    display: block;
+    background: #111;
+  }
+
+  .source-info {
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    animation: slideUp 0.4s ease both;
+  }
+
+  .result-card:nth-child(2) { animation-delay: 0.1s; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-canvas-wrap {
+    background: #111;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .result-canvas-wrap canvas {
+    max-width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+  }
+
+  .result-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .result-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .btn-dl {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Cairo', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 14px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.15s;
+  }
+
+  .btn-dl:hover {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-dl-all {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Cairo', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 16px;
+    border-radius: 4px;
+    transition: all 0.2s;
+  }
+
+  .btn-dl-all:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .quality-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+  }
+
+  .quality-label {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .quality-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 32px;
+    text-align: left;
+  }
+
+  .reset-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: 'Cairo', sans-serif;
+    padding: 0;
+    margin-top: 16px;
+    display: block;
+    text-align: center;
+    width: 100%;
+    transition: color 0.2s;
+  }
+  .reset-btn:hover { color: var(--accent2); }
+
+  @media (max-width: 600px) {
+    .options { grid-template-columns: 1fr; }
+    .results-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="content">
+  <header>
+    <div class="tag">TOOL / SPLIT</div>
+    <h1>A3 <span>→</span> A4×2</h1>
+    <p class="sub">حوّل أي صورة A3 لصورتين A4 في ثانية</p>
+  </header>
+
+  <!-- Drop Zone -->
+  <label class="drop-zone" id="dropZone">
+    <span class="drop-icon">📄</span>
+    <div class="drop-text">اسحب الصورة هنا أو اضغط للاختيار</div>
+    <div class="drop-sub">PNG · JPG · WEBP · BMP</div>
+    <input type="file" id="fileInput" accept="image/*">
+  </label>
+
+  <!-- Split Direction -->
+  <div class="options">
+    <div class="option-card active" id="optH" onclick="setDir('h')">
+      <div class="option-label">HORIZONTAL SPLIT</div>
+      <div class="option-title">يمين / يسار</div>
+      <div class="option-desc">تقسيم عرضي — الورقة A3 موضوعة عمودياً</div>
+    </div>
+    <div class="option-card" id="optV" onclick="setDir('v')">
+      <div class="option-label">VERTICAL SPLIT</div>
+      <div class="option-title">أعلى / أسفل</div>
+      <div class="option-desc">تقسيم رأسي — الورقة A3 موضوعة أفقياً</div>
+    </div>
+  </div>
+
+  <!-- Live diagram -->
+  <div class="visual-split">
+    <div class="split-diagram" id="diagram">
+      <div class="page-rect page-a3" id="srcRect">A3</div>
+      <div class="arrow">→</div>
+      <div class="pages-result" id="resRects">
+        <div class="page-rect page-a4" id="r1">A4</div>
+        <div class="page-rect page-a4" id="r2">A4</div>
+      </div>
+    </div>
+    <div class="diagram-label" id="diagramLabel">تقسيم عرضي: يمين + يسار</div>
+  </div>
+
+  <!-- Quality -->
+  <div class="quality-row">
+    <span class="quality-label">جودة التصدير</span>
+    <input type="range" id="qualitySlider" min="50" max="100" value="95">
+    <span class="quality-val" id="qualityVal">95%</span>
+  </div>
+
+  <!-- Action -->
+  <button class="btn-primary" id="splitBtn" disabled onclick="splitImage()">
+    ✂️ قسّم الصورة
+  </button>
+
+  <!-- Reset -->
+  <button class="reset-btn" id="resetBtn" style="display:none" onclick="resetAll()">↩ ابدأ من أول</button>
+
+  <!-- Preview -->
+  <div class="preview-section" id="previewSection">
+    <div class="section-title">ORIGINAL</div>
+    <div class="source-preview">
+      <img id="sourceImg" src="" alt="source">
+      <div class="source-info">
+        <span id="srcName">—</span>
+        <span id="srcSize">—</span>
+      </div>
+    </div>
+
+    <div class="section-title">RESULT</div>
+    <div class="results-grid" id="resultsGrid"></div>
+
+    <button class="btn-dl-all" id="dlAllBtn" onclick="downloadAll()">⬇ تحميل الكل (2 صور)</button>
+  </div>
+</div>
+
+<canvas id="offscreen" style="display:none"></canvas>
+
+<script>
+let splitDir = 'h';
+let currentFile = null;
+let canvases = [];
+
+function setDir(d) {
+  splitDir = d;
+  document.getElementById('optH').classList.toggle('active', d === 'h');
+  document.getElementById('optV').classList.toggle('active', d === 'v');
+  updateDiagram();
+}
+
+function updateDiagram() {
+  const srcRect = document.getElementById('srcRect');
+  const r1 = document.getElementById('r1');
+  const r2 = document.getElementById('r2');
+  const label = document.getElementById('diagramLabel');
+  const resRects = document.getElementById('resRects');
+
+  if (splitDir === 'h') {
+    srcRect.className = 'page-rect page-a3';
+    r1.className = 'page-rect page-a4';
+    r2.className = 'page-rect page-a4';
+    resRects.style.flexDirection = 'row';
+    label.textContent = 'تقسيم عرضي: يمين + يسار';
+  } else {
+    srcRect.className = 'page-rect page-a3 landscape';
+    r1.className = 'page-rect page-a4 landscape';
+    r2.className = 'page-rect page-a4 landscape';
+    resRects.style.flexDirection = 'column';
+    label.textContent = 'تقسيم رأسي: أعلى + أسفل';
+  }
+}
+
+// Drag & drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+function loadFile(file) {
+  currentFile = file;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = document.getElementById('sourceImg');
+    img.src = ev.target.result;
+    document.getElementById('srcName').textContent = file.name;
+    document.getElementById('srcSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+    document.getElementById('previewSection').classList.add('visible');
+    document.getElementById('splitBtn').disabled = false;
+    document.getElementById('resultsGrid').innerHTML = '';
+    document.getElementById('resetBtn').style.display = 'block';
+    canvases = [];
+  };
+  reader.readAsDataURL(file);
+}
+
+function splitImage() {
+  const srcImg = document.getElementById('sourceImg');
+  const img = new Image();
+  img.onload = () => {
+    const W = img.naturalWidth;
+    const H = img.naturalHeight;
+    const quality = parseInt(document.getElementById('qualitySlider').value) / 100;
+    canvases = [];
+
+    let cuts;
+    if (splitDir === 'h') {
+      const halfW = Math.floor(W / 2);
+      cuts = [
+        { sx: 0, sy: 0, sw: halfW, sh: H, label: 'A4 — يسار', fname: 'a4_left' },
+        { sx: halfW, sy: 0, sw: W - halfW, sh: H, label: 'A4 — يمين', fname: 'a4_right' },
+      ];
+    } else {
+      const halfH = Math.floor(H / 2);
+      cuts = [
+        { sx: 0, sy: 0, sw: W, sh: halfH, label: 'A4 — أعلى', fname: 'a4_top' },
+        { sx: 0, sy: halfH, sw: W, sh: H - halfH, label: 'A4 — أسفل', fname: 'a4_bottom' },
+      ];
+    }
+
+    const grid = document.getElementById('resultsGrid');
+    grid.innerHTML = '';
+    canvases = [];
+
+    cuts.forEach((cut, i) => {
+      const c = document.createElement('canvas');
+      c.width = cut.sw;
+      c.height = cut.sh;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, cut.sx, cut.sy, cut.sw, cut.sh, 0, 0, cut.sw, cut.sh);
+      canvases.push({ canvas: c, fname: cut.fname });
+
+      const card = document.createElement('div');
+      card.className = 'result-card';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'result-canvas-wrap';
+
+      const preview = document.createElement('canvas');
+      const maxPrev = 180;
+      const scale = Math.min(maxPrev / cut.sw, maxPrev / cut.sh);
+      preview.width = Math.round(cut.sw * scale);
+      preview.height = Math.round(cut.sh * scale);
+      preview.getContext('2d').drawImage(c, 0, 0, preview.width, preview.height);
+      wrap.appendChild(preview);
+
+      const footer = document.createElement('div');
+      footer.className = 'result-footer';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'result-label';
+      lbl.textContent = cut.label;
+
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'btn-dl';
+      dlBtn.textContent = 'تحميل';
+      dlBtn.onclick = () => downloadCanvas(c, cut.fname, quality);
+
+      footer.appendChild(lbl);
+      footer.appendChild(dlBtn);
+      card.appendChild(wrap);
+      card.appendChild(footer);
+      grid.appendChild(card);
+    });
+  };
+  img.src = document.getElementById('sourceImg').src;
+}
+
+function downloadCanvas(canvas, fname, quality) {
+  const ext = quality < 1 ? 'jpg' : 'png';
+  const link = document.createElement('a');
+  link.download = fname + '.' + ext;
+  if (ext === 'jpg') {
+    link.href = canvas.toDataURL('image/jpeg', quality);
+  } else {
+    link.href = canvas.toDataURL('image/png');
+  }
+  link.click();
+}
+
+function downloadAll() {
+  const quality = parseInt(document.getElementById('qualitySlider').value) / 100;
+  canvases.forEach(({ canvas, fname }) => {
+    setTimeout(() => downloadCanvas(canvas, fname, quality), 100);
+  });
+}
+
+function resetAll() {
+  currentFile = null;
+  canvases = [];
+  document.getElementById('fileInput').value = '';
+  document.getElementById('sourceImg').src = '';
+  document.getElementById('previewSection').classList.remove('visible');
+  document.getElementById('splitBtn').disabled = true;
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('resultsGrid').innerHTML = '';
+}
+
+document.getElementById('qualitySlider').addEventListener('input', function() {
+  document.getElementById('qualityVal').textContent = this.value + '%';
+});
+
+updateDiagram();
+</script>
+</body>
+</html>
